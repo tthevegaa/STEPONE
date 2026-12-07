@@ -1,473 +1,849 @@
-
-
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-
     <meta charset="UTF-8">
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>STEPONE Banking System</title>
+    <title>STEPONE | Banking Management System</title>
 
     <link rel="stylesheet" href="styles.css">
-
 </head>
 
 <body>
 
-    <div id="app">
+    <!-- =====================================================
+         LOGIN SCREEN
+         ===================================================== -->
 
-        <!-- LOGIN -->
+    <section id="loginScreen" class="login-screen">
 
-        <section id="loginScreen" class="login-screen">
+        <!-- LEFT SIDE -->
 
-            <div class="login-panel">
+        <div class="login-panel">
 
-                <div class="brand">
+            <div class="login-brand">
 
-                    <div class="brand-logo">S</div>
-
-                    <div>
-                        <h1>STEPONE</h1>
-                        <p>Banking Management System</p>
-                    </div>
-
+                <div class="brand-mark">
+                    S
                 </div>
 
-                <div class="login-content">
+                <div>
+                    <h1>
+                        STEPONE
+                    </h1>
 
-                    <p class="eyebrow">EMPLOYEE ACCESS</p>
-
-                    <h2>Welcome back</h2>
-
-                    <p class="login-description">
-                        Sign in to access the STEPONE banking administration platform.
+                    <p class="brand-by">
+                        BY VEGA INDUSTRIES
                     </p>
 
-                    <form id="loginForm">
-
-                        <div class="input-group">
-
-                            <label for="username">Username</label>
-
-                            <input id="username" name="username" type="text" placeholder="Enter your username"
-                                autocomplete="username" required>
-
-                        </div>
-
-                        <div class="input-group">
-
-                            <label for="password">Password</label>
-
-                            <input id="password" name="password" type="password" placeholder="Enter your password"
-                                autocomplete="current-password" required>
-
-                        </div>
-
-                        <button class="primary-button" type="submit">
-                            Sign in
-                        </button>
-
-                        <p id="loginMessage" class="message"></p>
-
-                    </form>
-
+                    <p class="brand-subtitle">
+                        Banking Management System
+                    </p>
                 </div>
 
-                <p class="system-status">
-                    <span class="status-dot"></span>
-                    STEPONE Secure Banking Platform
+            </div>
+
+
+            <div class="login-content">
+
+                <p class="eyebrow">
+                    EMPLOYEE ACCESS
                 </p>
 
+                <h2>
+                    Welcome back.
+                </h2>
+
+                <p class="login-description">
+                    Sign in to access the STEPONE banking management platform.
+                </p>
+
+
+                <form id="loginForm">
+
+                    <div class="input-group">
+
+                        <label for="username">
+                            Username
+                        </label>
+
+                        <input id="username" type="text" autocomplete="username" placeholder="Enter your username"
+                            required>
+
+                    </div>
+
+
+                    <div class="input-group">
+
+                        <label for="password">
+                            Password
+                        </label>
+
+                        <div class="password-wrapper">
+
+                            <input id="password" type="password" autocomplete="current-password"
+                                placeholder="Enter your password" required>
+
+                            <button id="togglePassword" class="password-toggle" type="button" aria-label="Show password"
+                                title="Show password">
+
+                                <span class="eye-icon" aria-hidden="true">
+
+                                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+                                        stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+
+                                        <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"></path>
+
+                                        <circle cx="12" cy="12" r="3"></circle>
+
+                                    </svg>
+
+                                </span>
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+
+                    <button class="primary-button" type="submit">
+                        Sign in
+                    </button>
+
+
+                    <p id="loginMessage" class="message"></p>
+
+                </form>
+
             </div>
 
-            <div class="login-visual">
 
-                <div class="visual-content">
+            <p class="system-status">
 
-                    <p class="eyebrow">BANKING, REDEFINED</p>
+                <span class="status-dot"></span>
+
+                STEPONE Secure Banking Platform
+
+            </p>
+
+        </div>
+
+
+        <!-- RIGHT SIDE / VEGA VISUAL -->
+
+        <div class="login-visual">
+
+            <!-- Animated space -->
+
+            <div class="space-layer space-layer-one"></div>
+
+            <div class="space-layer space-layer-two"></div>
+
+            <div class="space-layer space-layer-three"></div>
+
+
+            <!-- Holographic elements -->
+
+            <div class="holo-orbit orbit-one"></div>
+
+            <div class="holo-orbit orbit-two"></div>
+
+            <div class="holo-grid"></div>
+
+
+            <!-- Vega star -->
+
+            <div class="vega-star-system" aria-hidden="true">
+
+                <div class="vega-star-core"></div>
+
+                <div class="vega-star-ray ray-one"></div>
+
+                <div class="vega-star-ray ray-two"></div>
+
+                <div class="vega-star-ray ray-three"></div>
+
+                <div class="vega-star-label">
+                    VEGA
+                </div>
+
+            </div>
+
+
+            <!-- Main visual copy -->
+
+            <div class="visual-content">
+
+                <p class="visual-kicker">
+                    
+                </p>
+
+
+                <h2>
+                    Secure operations.
+                    <br>
+
+                    <span>
+                        Simple management.
+                    </span>
+                </h2>
+
+
+                <p class="visual-description">
+
+                    STEPONE is a banking management prototype
+                    designed around clear workflows, intuitive
+                    interfaces, reliable operations and practical
+                    security.
+
+                </p>
+
+
+                <div class="visual-divider"></div>
+
+
+                <!-- Technology marquee -->
+
+                <div class="tech-marquee" aria-label="Technologies used in STEPONE">
+
+                    <div class="tech-track">
+
+                        <span>JAVASCRIPT</span>
+                        <span>•</span>
+
+                        <span>NODE.JS</span>
+                        <span>•</span>
+
+                        <span>EXPRESS</span>
+                        <span>•</span>
+
+                        <span>MYSQL</span>
+                        <span>•</span>
+
+                        <span>DOCKER</span>
+                        <span>•</span>
+
+                        <span>AWS</span>
+                        <span>•</span>
+
+                        <span>REST API</span>
+                        <span>•</span>
+
+                        <span>BCRYPT</span>
+                        <span>•</span>
+
+                        <span>NODEMAILER</span>
+                        <span>•</span>
+
+                        <span>GIT</span>
+                        <span>•</span>
+
+                        <span>GITHUB</span>
+                        <span>•</span>
+
+
+                        <!-- Duplicate set for continuous animation -->
+
+                        <span>JAVASCRIPT</span>
+                        <span>•</span>
+
+                        <span>NODE.JS</span>
+                        <span>•</span>
+
+                        <span>EXPRESS</span>
+                        <span>•</span>
+
+                        <span>MYSQL</span>
+                        <span>•</span>
+
+                        <span>DOCKER</span>
+                        <span>•</span>
+
+                        <span>AWS</span>
+                        <span>•</span>
+
+                        <span>REST API</span>
+                        <span>•</span>
+
+                        <span>BCRYPT</span>
+                        <span>•</span>
+
+                        <span>NODEMAILER</span>
+                        <span>•</span>
+
+                        <span>GIT</span>
+                        <span>•</span>
+
+                        <span>GITHUB</span>
+                        <span>•</span>
+
+                    </div>
+
+                </div>
+
+
+                <div class="engineered-by">
+
+                    <span>
+                        ENGINEERED BY
+                    </span>
+
+                    <strong>
+                        VEGA INDUSTRIES
+                    </strong>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- =====================================================
+         DASHBOARD
+         ===================================================== -->
+
+    <section id="dashboardScreen" class="dashboard-screen hidden">
+
+        <!-- SIDEBAR -->
+
+        <aside class="sidebar">
+
+            <div class="sidebar-brand">
+
+                <div class="brand-mark">
+                    S
+                </div>
+
+                <div>
 
                     <h2>
-                        Secure operations.<br>
-                        Simple management.
+                        STEPONE
                     </h2>
 
-                    <p>
-                        A modern banking prototype powered by Node.js,
-                        Express, MySQL and Docker.
+                    <p class="brand-by">
+                        BY VEGA INDUSTRIES
                     </p>
 
-                    <div class="architecture-preview">
-
-                        <span>WEB</span>
-                        <span class="arrow">→</span>
-                        <span>API</span>
-                        <span class="arrow">→</span>
-                        <span>MYSQL</span>
-
-                    </div>
+                    <span>
+                        Banking System
+                    </span>
 
                 </div>
 
             </div>
 
-        </section>
+
+            <nav class="navigation">
+
+                <button class="nav-item active" data-section="home" type="button">
+                    Dashboard
+                </button>
 
 
-        <!-- DASHBOARD -->
+                <button class="nav-item" data-section="register" type="button">
+                    Register Client
+                </button>
 
-        <section id="dashboardScreen" class="dashboard-screen hidden">
 
-            <aside class="sidebar">
+                <button class="nav-item" data-section="search" type="button">
+                    Search Client
+                </button>
 
-                <div class="sidebar-brand">
 
-                    <div class="brand-logo small">S</div>
+                <button class="nav-item" data-section="account" type="button">
+                    View Account
+                </button>
 
-                    <div>
-                        <h2>STEPONE</h2>
-                        <p>Banking System</p>
-                    </div>
 
-                </div>
+                <button class="nav-item" data-section="deposit" type="button">
+                    Deposit
+                </button>
 
-                <nav class="navigation">
 
-                    <button class="nav-item active" data-section="home">
-                        Dashboard
-                    </button>
+                <button class="nav-item" data-section="withdraw" type="button">
+                    Withdraw
+                </button>
 
-                    <button class="nav-item" data-section="register">
-                        Register Client
-                    </button>
 
-                    <button class="nav-item" data-section="search">
-                        Search Client
-                    </button>
+                <button class="nav-item" data-section="transfer" type="button">
+                    Transfer
+                </button>
 
-                    <button class="nav-item" data-section="account">
-                        View Account
-                    </button>
 
-                    <button class="nav-item" data-section="deposit">
-                        Deposit
-                    </button>
+                <button class="nav-item" data-section="history" type="button">
+                    History
+                </button>
 
-                    <button class="nav-item" data-section="withdraw">
-                        Withdraw
-                    </button>
+            </nav>
 
-                    <button class="nav-item" data-section="transfer">
-                        Transfer
-                    </button>
 
-                    <button class="nav-item" data-section="history">
-                        Transactions
-                    </button>
+            <div class="sidebar-footer">
 
-                </nav>
-
-                <button id="logoutButton" class="logout-button">
+                <button id="logoutButton" class="logout-button" type="button">
                     Log out
                 </button>
 
-            </aside>
+            </div>
+
+        </aside>
 
 
-            <main class="dashboard-main">
+        <!-- MAIN DASHBOARD AREA -->
 
-                <header class="dashboard-header">
+        <main class="dashboard-main">
+
+            <!-- HEADER -->
+
+            <header class="dashboard-header">
+
+                <div>
+
+                    <p class="header-label">
+                        STEPONE
+                    </p>
+
+                    <h1 id="pageTitle">
+                        Dashboard
+                    </h1>
+
+                </div>
+
+
+                <div class="employee-profile">
+
+                    <div id="employeeAvatar" class="employee-avatar">
+                        SA
+                    </div>
+
 
                     <div>
 
-                        <p class="eyebrow">BANKING OPERATIONS</p>
-
-                        <h1 id="pageTitle">Dashboard</h1>
-
-                    </div>
-
-                    <div class="employee-profile">
-
-                        <div class="employee-avatar" id="employeeAvatar">SA</div>
-
-                        <div>
-                            <strong id="employeeName">System Administrator</strong>
-                            <p id="employeePosition">Administrator</p>
-                        </div>
-
-                    </div>
-
-                </header>
-
-
-                <!-- HOME -->
-
-                <section id="homeSection" class="content-section">
-
-                    <div class="welcome-card">
-
-                        <div>
-
-                            <p class="eyebrow">STEPONE CONTROL CENTER</p>
-
-                            <h2>
-                                Banking operations.<br>
-                                One secure platform.
-                            </h2>
-
-                            <p>
-                                Manage clients, accounts, transactions and transfers
-                                directly from the STEPONE administration dashboard.
-                            </p>
-
-                        </div>
-
-                        <div class="system-badge">
-
-                            <span class="status-dot"></span>
-
-                            SYSTEM ONLINE
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="stat-grid">
-
-                        <div class="stat-card">
-
-                            <p>Architecture</p>
-
-                            <h3>REST API</h3>
-
-                            <span>Express + Node.js</span>
-
-                        </div>
-
-                        <div class="stat-card">
-
-                            <p>Database</p>
-
-                            <h3>MySQL</h3>
-
-                            <span>Persistent storage</span>
-
-                        </div>
-
-                        <div class="stat-card">
-
-                            <p>Infrastructure</p>
-
-                            <h3>Docker</h3>
-
-                            <span>Containerized services</span>
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="quick-actions">
-
-                        <h3>Quick actions</h3>
-
-                        <div class="action-grid">
-
-                            <button class="action-card" data-go="register">
-
-                                <span class="action-number">01</span>
-
-                                <strong>Register Client</strong>
-
-                                <p>Create a new banking profile and account.</p>
-
-                            </button>
-
-                            <button class="action-card" data-go="deposit">
-
-                                <span class="action-number">02</span>
-
-                                <strong>Deposit</strong>
-
-                                <p>Add funds securely to an account.</p>
-
-                            </button>
-
-                            <button class="action-card" data-go="transfer">
-
-                                <span class="action-number">03</span>
-
-                                <strong>Transfer</strong>
-
-                                <p>Move funds between STEPONE accounts.</p>
-
-                            </button>
-
-                            <button class="action-card" data-go="history">
-
-                                <span class="action-number">04</span>
-
-                                <strong>Transaction History</strong>
-
-                                <p>Review account activity and transfers.</p>
-
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                </section>
-
-
-                <!-- FEATURE SECTIONS -->
-
-                <section id="registerSection" class="content-section hidden">
-
-                    <div class="section-card">
-
-                        <p class="eyebrow">CLIENT MANAGEMENT</p>
-
-                        <h2>Register new client</h2>
-
-                        <p>
-                            Create a client profile and generate a STEPONE bank account.
+                        <strong id="employeeName">
+                            System Administrator
+                        </strong>
+
+                        <p id="employeePosition">
+                            Administrator
                         </p>
 
-                        <div id="registerContent"></div>
-
                     </div>
 
-                </section>
+                </div>
+
+            </header>
 
 
-                <section id="searchSection" class="content-section hidden">
+            <!-- =================================================
+                 HOME
+                 ================================================= -->
 
-                    <div class="section-card">
+            <section id="homeSection" class="content-section">
 
-                        <p class="eyebrow">CLIENT MANAGEMENT</p>
+                <div class="welcome-card dashboard-hero">
 
-                        <h2>Search client</h2>
 
-                        <p>
-                            Search for an existing STEPONE client using their client ID.
+                    <div class="dashboard-hero-copy">
+
+                        <p class="eyebrow">
+                            STEPONE CONTROL CENTER
                         </p>
 
-                        <div id="searchContent"></div>
 
-                    </div>
+                        <h2>
+                            Welcome to STEPONE.
+                        </h2>
 
-                </section>
 
+                        <p class="dashboard-hero-lead">
 
-                <section id="accountSection" class="content-section hidden">
+                            A centralized workspace for managing
+                            clients, accounts and banking operations
+                            with clarity and speed.
 
-                    <div class="section-card">
-
-                        <p class="eyebrow">ACCOUNT MANAGEMENT</p>
-
-                        <h2>View account</h2>
-
-                        <p>
-                            Retrieve account information using the account number.
                         </p>
 
-                        <div id="accountContent"></div>
+
+                        <div class="dashboard-status-row">
+
+
+                            <div class="dashboard-status-item">
+
+                                <span class="status-dot"></span>
+
+                                <div>
+
+                                    <strong>
+                                        System
+                                    </strong>
+
+                                    <span>
+                                        Online
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+
+                            <div class="dashboard-status-item">
+
+                                <span class="status-dot"></span>
+
+                                <div>
+
+                                    <strong>
+                                        Database
+                                    </strong>
+
+                                    <span>
+                                        Connected
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+
+                            <div class="dashboard-status-item">
+
+                                <span class="status-dot"></span>
+
+                                <div>
+
+                                    <strong>
+                                        API
+                                    </strong>
+
+                                    <span>
+                                        Available
+                                    </span>
+
+                                </div>
+
+                            </div>
+
+
+                        </div>
 
                     </div>
 
-                </section>
+
+                    <div class="dashboard-hero-visual" aria-hidden="true">
+
+                        <div class="dashboard-ring ring-a"></div>
+
+                        <div class="dashboard-ring ring-b"></div>
+
+                        <div class="dashboard-core">
+                            S
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </section>
 
 
-                <section id="depositSection" class="content-section hidden">
+            <!-- =================================================
+                 REGISTER CLIENT
+                 ================================================= -->
 
-                    <div class="section-card">
+            <section id="registerSection" class="content-section hidden">
 
-                        <p class="eyebrow">BANKING OPERATION</p>
+                <div class="section-card">
 
-                        <h2>Deposit funds</h2>
+                    <div class="section-heading">
+
+                        <p class="eyebrow">
+                            CLIENT MANAGEMENT
+                        </p>
+
+                        <h2>
+                            Register Client
+                        </h2>
+
+                        <p>
+                            Create a new STEPONE client profile and bank account.
+                        </p>
+
+                    </div>
+
+
+                    <div id="registerContent"></div>
+
+                </div>
+
+            </section>
+
+
+            <!-- =================================================
+                 SEARCH CLIENT
+                 ================================================= -->
+
+            <section id="searchSection" class="content-section hidden">
+
+                <div class="section-card">
+
+                    <div class="section-heading">
+
+                        <p class="eyebrow">
+                            CLIENT MANAGEMENT
+                        </p>
+
+                        <h2>
+                            Search Client
+                        </h2>
+
+                        <p>
+                            Find an existing STEPONE client by client ID.
+                        </p>
+
+                    </div>
+
+
+                    <div id="searchContent"></div>
+
+                </div>
+
+            </section>
+
+
+            <!-- =================================================
+                 VIEW ACCOUNT
+                 ================================================= -->
+
+            <section id="accountSection" class="content-section hidden">
+
+                <div class="section-card">
+
+                    <div class="section-heading">
+
+                        <p class="eyebrow">
+                            ACCOUNT MANAGEMENT
+                        </p>
+
+                        <h2>
+                            View Account
+                        </h2>
+
+                        <p>
+                            Review account information and current balance.
+                        </p>
+
+                    </div>
+
+
+                    <div id="accountContent"></div>
+
+                </div>
+
+            </section>
+
+
+            <!-- =================================================
+                 DEPOSIT
+                 ================================================= -->
+
+            <section id="depositSection" class="content-section hidden">
+
+                <div class="section-card">
+
+                    <div class="section-heading">
+
+                        <p class="eyebrow">
+                            BANKING OPERATION
+                        </p>
+
+                        <h2>
+                            Deposit
+                        </h2>
 
                         <p>
                             Add funds to an existing STEPONE account.
                         </p>
 
-                        <div id="depositContent"></div>
-
                     </div>
 
-                </section>
+
+                    <div id="depositContent"></div>
+
+                </div>
+
+            </section>
 
 
-                <section id="withdrawSection" class="content-section hidden">
+            <!-- =================================================
+                 WITHDRAW
+                 ================================================= -->
 
-                    <div class="section-card">
+            <section id="withdrawSection" class="content-section hidden">
 
-                        <p class="eyebrow">BANKING OPERATION</p>
+                <div class="section-card">
 
-                        <h2>Withdraw funds</h2>
+                    <div class="section-heading">
 
-                        <p>
-                            Withdraw funds after validating the account passkey.
+                        <p class="eyebrow">
+                            BANKING OPERATION
                         </p>
 
-                        <div id="withdrawContent"></div>
-
-                    </div>
-
-                </section>
-
-
-                <section id="transferSection" class="content-section hidden">
-
-                    <div class="section-card">
-
-                        <p class="eyebrow">BANKING OPERATION</p>
-
-                        <h2>Transfer funds</h2>
+                        <h2>
+                            Withdraw
+                        </h2>
 
                         <p>
-                            Transfer money securely between STEPONE accounts.
+                            Withdraw funds securely using the account passkey.
                         </p>
-
-                        <div id="transferContent"></div>
 
                     </div>
 
-                </section>
+
+                    <div id="withdrawContent"></div>
+
+                </div>
+
+            </section>
 
 
-                <section id="historySection" class="content-section hidden">
+            <!-- =================================================
+                 TRANSFER
+                 ================================================= -->
 
-                    <div class="section-card">
+            <section id="transferSection" class="content-section hidden">
 
-                        <p class="eyebrow">ACCOUNT ACTIVITY</p>
+                <div class="section-card">
 
-                        <h2>Transaction history</h2>
+                    <div class="section-heading">
+
+                        <p class="eyebrow">
+                            BANKING OPERATION
+                        </p>
+
+                        <h2>
+                            Transfer
+                        </h2>
 
                         <p>
-                            Review deposits, withdrawals and transfers.
+                            Move funds securely between STEPONE accounts.
                         </p>
-
-                        <div id="historyContent"></div>
 
                     </div>
 
-                </section>
 
-            </main>
+                    <div id="transferContent"></div>
 
-        </section>
+                </div>
+
+            </section>
 
 
-        <div id="toast" class="toast hidden"></div>
+            <!-- =================================================
+                 HISTORY
+                 ================================================= -->
+
+            <section id="historySection" class="content-section hidden">
+
+                <div class="section-card">
+
+                    <div class="section-heading">
+
+                        <p class="eyebrow">
+                            ACCOUNT ACTIVITY
+                        </p>
+
+                        <h2>
+                            Transaction History
+                        </h2>
+
+                        <p>
+                            Review the transaction history of a STEPONE account.
+                        </p>
+
+                    </div>
+
+
+                    <div id="historyContent"></div>
+
+                </div>
+
+            </section>
+
+        </main>
+
+    </section>
+
+
+    <!-- =====================================================
+         CONFIRMATION MODAL
+         ===================================================== -->
+
+    <div id="confirmationModal" class="modal-overlay hidden">
+
+        <div class="confirmation-modal" role="dialog" aria-modal="true" aria-labelledby="confirmationTitle">
+
+            <div class="confirmation-icon">
+                !
+            </div>
+
+
+            <p class="eyebrow">
+                STEPONE CONFIRMATION
+            </p>
+
+
+            <h2 id="confirmationTitle">
+                Carry out operation?
+            </h2>
+
+
+            <p id="confirmationText" class="confirmation-text">
+                Review the information before continuing.
+            </p>
+
+
+            <div id="confirmationDetails" class="confirmation-details"></div>
+
+
+            <div class="confirmation-actions">
+
+                <button id="cancelConfirmation" class="secondary-button" type="button">
+                    Cancel
+                </button>
+
+
+                <button id="acceptConfirmation" class="primary-button" type="button">
+                    Confirm
+                </button>
+
+            </div>
+
+        </div>
 
     </div>
+
+
+    <!-- =====================================================
+         TOAST
+         ===================================================== -->
+
+    <div id="toast" class="toast hidden"></div>
+
+
+    <!-- =====================================================
+         JAVASCRIPT
+         ===================================================== -->
 
     <script src="app.js"></script>
 
 </body>
 
 </html>
+
+
+

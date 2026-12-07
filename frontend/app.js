@@ -1,40 +1,33 @@
 const loginScreen = document.getElementById("loginScreen");
 const dashboardScreen = document.getElementById("dashboardScreen");
-
 const loginForm = document.getElementById("loginForm");
 const loginMessage = document.getElementById("loginMessage");
+const logoutButton = document.getElementById("logoutButton");
 
+const passwordInput = document.getElementById("password");
+const togglePassword = document.getElementById("togglePassword");
+
+const pageTitle = document.getElementById("pageTitle");
 const employeeName = document.getElementById("employeeName");
 const employeePosition = document.getElementById("employeePosition");
 const employeeAvatar = document.getElementById("employeeAvatar");
 
-const logoutButton = document.getElementById("logoutButton");
-
 const navItems = document.querySelectorAll(".nav-item");
-const actionCards = document.querySelectorAll(".action-card");
+const sections = document.querySelectorAll(".content-section");
 
-const pageTitle = document.getElementById("pageTitle");
+const confirmationModal = document.getElementById("confirmationModal");
+const confirmationTitle = document.getElementById("confirmationTitle");
+const confirmationText = document.getElementById("confirmationText");
+const confirmationDetails = document.getElementById("confirmationDetails");
+const cancelConfirmation = document.getElementById("cancelConfirmation");
+const acceptConfirmation = document.getElementById("acceptConfirmation");
 
-const registerContent = document.getElementById("registerContent");
-const searchContent = document.getElementById("searchContent");
-const accountContent = document.getElementById("accountContent");
-const depositContent = document.getElementById("depositContent");
-const withdrawContent = document.getElementById("withdrawContent");
-const transferContent = document.getElementById("transferContent");
-const historyContent = document.getElementById("historyContent");
+const toast = document.getElementById("toast");
 
-const sections = {
-    home: document.getElementById("homeSection"),
-    register: document.getElementById("registerSection"),
-    search: document.getElementById("searchSection"),
-    account: document.getElementById("accountSection"),
-    deposit: document.getElementById("depositSection"),
-    withdraw: document.getElementById("withdrawSection"),
-    transfer: document.getElementById("transferSection"),
-    history: document.getElementById("historySection")
-};
+let currentEmployee = null;
+let pendingConfirmationResolver = null;
 
-const titles = {
+const sectionTitles = {
     home: "Dashboard",
     register: "Register Client",
     search: "Search Client",
@@ -42,702 +35,1872 @@ const titles = {
     deposit: "Deposit",
     withdraw: "Withdraw",
     transfer: "Transfer",
-    history: "Transaction History"
+    history: "History"
 };
 
+function escapeHtml(value) {
+    return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+}
 
-// LOGIN
+async function apiRequest(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            ...(options.headers || {})
+        }
+    });
 
-loginForm.addEventListener("submit", async (event) => {
-
-    event.preventDefault();
-
-    loginMessage.textContent = "Signing in...";
-
-    const username = document.getElementById("username").value.trim();
-    const password = document.getElementById("password").value;
+    let data = {};
 
     try {
+        data = await response.json();
+    } catch {
+        data = {};
+    }
 
-        const response = await fetch("/api/auth/login", {
+    if (!response.ok) {
+        throw new Error(data.error || "REQUEST COULD NOT BE COMPLETED");
+    }
 
-            method: "POST",
+    return data;
+}
 
-            headers: {
-                "Content-Type": "application/json"
-            },
+function showToast(message) {
+    toast.textContent = message;
+    toast.classList.remove("hidden");
 
-            body: JSON.stringify({
-                username,
-                password
-            })
+    setTimeout(() => {
+        toast.classList.add("hidden");
+    }, 2500);
+}
 
-        });
+function formatMoney(value) {
+    const number = Number(value);
 
-        const data = await response.json();
+    if (!Number.isFinite(number)) {
+        return "$0.00";
+    }
 
-        if (!response.ok) {
+    return number.toLocaleString("en-US", {
+        style: "currency",
+        currency: "USD",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+}
 
-            loginMessage.textContent = data.error || "LOGIN FAILED";
+function parseMoney(value) {
+    const number = Number(String(value).replaceAll(",", "").trim());
 
+    return Number.isFinite(number)
+        ? number
+        : NaN;
+}
+
+function formatMoneyInputValue(value) {
+    let clean = String(value)
+        .replace(/[^\d.]/g, "")
+        .replace(/(\..*)\./g, "$1");
+
+    const parts = clean.split(".");
+
+    let whole = parts[0] || "";
+    let decimals = parts[1] ?? null;
+
+    whole = whole.replace(/^0+(?=\d)/, "");
+
+    if (whole) {
+        whole = Number(whole).toLocaleString("en-US");
+    }
+
+    if (decimals !== null) {
+        decimals = decimals.slice(0, 2);
+
+        return `${whole}.${decimals}`;
+    }
+
+    return whole;
+}
+
+function attachMoneyFormatting(input) {
+    input.addEventListener("input", () => {
+        input.value = formatMoneyInputValue(input.value);
+    });
+
+    input.addEventListener("blur", () => {
+        if (!input.value.trim()) {
             return;
-
         }
 
-        const employee = data.employee;
+        const amount = parseMoney(input.value);
 
-        employeeName.textContent =
-            `${employee.firstName} ${employee.lastName}`;
+        if (Number.isFinite(amount)) {
+            input.value = amount.toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+    });
+}
 
-        employeePosition.textContent =
-            employee.position;
+function doneButton(resultId) {
+    return `
+        <div class="result-actions">
+            <button
+                class="secondary-button done-button"
+                type="button"
+                data-done-result="${resultId}"
+            >
+                Done
+            </button>
+        </div>
+    `;
+}
 
-        employeeAvatar.textContent =
-            `${employee.firstName.charAt(0)}${employee.lastName.charAt(0)}`.toUpperCase();
+function attachDoneButton(container) {
+    const button = container.querySelector("[data-done-result]");
+
+    if (!button) {
+        return;
+    }
+
+    button.addEventListener("click", () => {
+        const resultContainer =
+            document.getElementById(button.dataset.doneResult);
+
+        if (resultContainer) {
+            resultContainer.innerHTML = "";
+        }
+    });
+}
+
+function errorResult(message, resultId) {
+    return `
+        <div class="result-card error-card">
+            <p class="eyebrow">
+                OPERATION NOT COMPLETED
+            </p>
+
+            <h3>
+                ${escapeHtml(message)}
+            </h3>
+
+            ${doneButton(resultId)}
+        </div>
+    `;
+}
+
+function showConfirmation({
+    title = "Carry out operation?",
+    text = "Review the information before continuing.",
+    details = [],
+    confirmLabel = "Confirm"
+}) {
+    confirmationTitle.textContent = title;
+    confirmationText.textContent = text;
+    acceptConfirmation.textContent = confirmLabel;
+
+    confirmationDetails.innerHTML =
+        details
+            .map(detail => `
+                <div class="confirmation-detail">
+                    <span>
+                        ${escapeHtml(detail.label)}
+                    </span>
+
+                    <strong>
+                        ${escapeHtml(detail.value)}
+                    </strong>
+                </div>
+            `)
+            .join("");
+
+    confirmationModal.classList.remove("hidden");
+
+    return new Promise(resolve => {
+        pendingConfirmationResolver = resolve;
+    });
+}
+
+function closeConfirmation(value) {
+    confirmationModal.classList.add("hidden");
+
+    if (pendingConfirmationResolver) {
+        pendingConfirmationResolver(value);
+
+        pendingConfirmationResolver = null;
+    }
+}
+
+cancelConfirmation.addEventListener(
+    "click",
+    () => closeConfirmation(false)
+);
+
+acceptConfirmation.addEventListener(
+    "click",
+    () => closeConfirmation(true)
+);
+
+confirmationModal.addEventListener(
+    "click",
+    event => {
+        if (event.target === confirmationModal) {
+            closeConfirmation(false);
+        }
+    }
+);
+
+const eyeOpenIcon = `
+    <span
+        class="eye-icon"
+        aria-hidden="true"
+    >
+        <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.9"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+        >
+            <path
+                d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"
+            ></path>
+
+            <circle
+                cx="12"
+                cy="12"
+                r="3"
+            ></circle>
+        </svg>
+    </span>
+`;
+
+const eyeClosedIcon = `
+    <span
+        class="eye-icon"
+        aria-hidden="true"
+    >
+        <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.9"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+        >
+            <path
+                d="M3 3l18 18"
+            ></path>
+
+            <path
+                d="M10.6 10.7a2 2 0 0 0 2.7 2.7"
+            ></path>
+
+            <path
+                d="M9.9 4.2A10.8 10.8 0 0 1 12 4c6.5 0 10 8 10 8a17.2 17.2 0 0 1-2.3 3.2"
+            ></path>
+
+            <path
+                d="M6.2 6.2C3.5 8 2 12 2 12s3.5 8 10 8a10.8 10.8 0 0 0 4.1-.8"
+            ></path>
+        </svg>
+    </span>
+`;
+
+togglePassword.innerHTML = eyeOpenIcon;
+
+togglePassword.addEventListener(
+    "click",
+    () => {
+        const isVisible =
+            passwordInput.type === "text";
+
+        passwordInput.type =
+            isVisible
+                ? "password"
+                : "text";
+
+        togglePassword.innerHTML =
+            isVisible
+                ? eyeOpenIcon
+                : eyeClosedIcon;
+
+        togglePassword.setAttribute(
+            "aria-label",
+            isVisible
+                ? "Show password"
+                : "Hide password"
+        );
+
+        togglePassword.setAttribute(
+            "title",
+            isVisible
+                ? "Show password"
+                : "Hide password"
+        );
+    }
+);
+
+function showSection(sectionName) {
+    sections.forEach(section => {
+        section.classList.toggle(
+            "hidden",
+            section.id !== `${sectionName}Section`
+        );
+    });
+
+    navItems.forEach(item => {
+        item.classList.toggle(
+            "active",
+            item.dataset.section === sectionName
+        );
+    });
+
+    pageTitle.textContent =
+        sectionTitles[sectionName] || "Dashboard";
+
+    renderSection(sectionName);
+}
+
+navItems.forEach(item => {
+    item.addEventListener(
+        "click",
+        () => {
+            showSection(item.dataset.section);
+        }
+    );
+});
+
+loginForm.addEventListener(
+    "submit",
+    async event => {
+        event.preventDefault();
+
+        const username =
+            document
+                .getElementById("username")
+                .value
+                .trim();
+
+        const password =
+            passwordInput.value;
+
+        loginMessage.textContent =
+            "Signing in...";
+
+        try {
+            const data =
+                await apiRequest(
+                    "/api/auth/login",
+                    {
+                        method: "POST",
+                        body: JSON.stringify({
+                            username,
+                            password
+                        })
+                    }
+                );
+
+            currentEmployee =
+                data.employee;
+
+            const fullName =
+                `${currentEmployee.firstName} ${currentEmployee.lastName}`
+                    .trim();
+
+            employeeName.textContent =
+                fullName || "STEPONE Employee";
+
+            employeePosition.textContent =
+                currentEmployee.position || "Employee";
+
+            const initials =
+                `${currentEmployee.firstName?.[0] || ""}${currentEmployee.lastName?.[0] || ""}`
+                    .toUpperCase();
+
+            employeeAvatar.textContent =
+                initials || "SE";
+
+            loginMessage.textContent = "";
+
+            loginScreen.classList.add("hidden");
+
+            dashboardScreen.classList.remove("hidden");
+
+            showSection("home");
+        } catch (error) {
+            loginMessage.textContent =
+                error.message;
+        }
+    }
+);
+
+logoutButton.addEventListener(
+    "click",
+    async () => {
+        const details = [];
+
+        if (currentEmployee) {
+            details.push({
+                label: "Employee",
+                value: `${currentEmployee.firstName} ${currentEmployee.lastName}`
+            });
+        }
+
+        const confirmed =
+            await showConfirmation({
+                title: "Are you sure you want to log out?",
+                text: "Your current STEPONE employee session will be closed.",
+                details,
+                confirmLabel: "Log out"
+            });
+
+        if (!confirmed) {
+            return;
+        }
+
+        currentEmployee = null;
+
+        dashboardScreen.classList.add("hidden");
+
+        loginScreen.classList.remove("hidden");
+
+        loginForm.reset();
+
+        passwordInput.type = "password";
+
+        togglePassword.innerHTML =
+            eyeOpenIcon;
 
         loginMessage.textContent = "";
 
-        loginScreen.classList.add("hidden");
-        dashboardScreen.classList.remove("hidden");
-
-        showSection("home");
-
+        showToast(
+            "Session closed"
+        );
     }
-    catch (error) {
+);
 
-        console.log(error);
+function renderSection(sectionName) {
+    switch (sectionName) {
+        case "register":
+            renderRegister();
+            break;
 
-        loginMessage.textContent =
-            "SERVICE TEMPORARILY UNAVAILABLE";
+        case "search":
+            renderSearch();
+            break;
 
+        case "account":
+            renderAccount();
+            break;
+
+        case "deposit":
+            renderDeposit();
+            break;
+
+        case "withdraw":
+            renderWithdraw();
+            break;
+
+        case "transfer":
+            renderTransfer();
+            break;
+
+        case "history":
+            renderHistory();
+            break;
     }
-
-});
-
-
-// SECTION SWITCHING
-
-function showSection(sectionName) {
-
-    Object.values(sections).forEach(section => {
-
-        section.classList.add("hidden");
-
-    });
-
-    sections[sectionName].classList.remove("hidden");
-
-    pageTitle.textContent = titles[sectionName];
-
-    navItems.forEach(item => {
-
-        item.classList.remove("active");
-
-        if (item.dataset.section === sectionName) {
-
-            item.classList.add("active");
-
-        }
-
-    });
-
 }
 
+function renderRegister() {
+    const container =
+        document.getElementById(
+            "registerContent"
+        );
 
-// SIDEBAR NAVIGATION
+    container.innerHTML = `
+        <form
+            id="registerForm"
+            class="operation-form"
+        >
+            <div class="form-grid">
 
-navItems.forEach(item => {
+                <div class="input-group">
+                    <label for="registerUsername">
+                        Username
+                    </label>
 
-    item.addEventListener("click", () => {
+                    <input
+                        id="registerUsername"
+                        type="text"
+                        placeholder="Enter username"
+                        required
+                    >
+                </div>
 
-        showSection(item.dataset.section);
+                <div class="input-group">
+                    <label for="registerFirstName">
+                        First name
+                    </label>
 
-    });
+                    <input
+                        id="registerFirstName"
+                        type="text"
+                        placeholder="Enter first name"
+                        required
+                    >
+                </div>
 
-});
+                <div class="input-group">
+                    <label for="registerLastName">
+                        Last name
+                    </label>
 
+                    <input
+                        id="registerLastName"
+                        type="text"
+                        placeholder="Enter last name"
+                        required
+                    >
+                </div>
 
-// QUICK ACTION CARDS
+                <div class="input-group">
+                    <label for="registerPhone">
+                        Phone
+                    </label>
 
-actionCards.forEach(card => {
+                    <input
+                        id="registerPhone"
+                        type="text"
+                        placeholder="Enter phone number"
+                        required
+                    >
+                </div>
 
-    card.addEventListener("click", () => {
+                <div class="input-group full-width">
+                    <label for="registerEmail">
+                        Email
+                    </label>
 
-        showSection(card.dataset.go);
+                    <input
+                        id="registerEmail"
+                        type="email"
+                        placeholder="Enter email address"
+                        required
+                    >
+                </div>
 
-    });
-
-});
-
-
-// REGISTER CLIENT
-
-registerContent.innerHTML = `
-    <form id="registerForm" class="operation-form">
-
-        <div class="form-grid">
-
-            <div class="input-group">
-                <label for="registerUsername">Username</label>
-                <input id="registerUsername" type="text" placeholder="Enter username" required>
             </div>
 
-            <div class="input-group">
-                <label for="registerFirstName">First name</label>
-                <input id="registerFirstName" type="text" placeholder="Enter first name" required>
-            </div>
-
-            <div class="input-group">
-                <label for="registerLastName">Last name</label>
-                <input id="registerLastName" type="text" placeholder="Enter last name" required>
-            </div>
-
-            <div class="input-group">
-                <label for="registerPhone">Phone</label>
-                <input id="registerPhone" type="text" placeholder="Enter phone number" required>
-            </div>
-
-            <div class="input-group full-width">
-                <label for="registerEmail">Email</label>
-                <input id="registerEmail" type="email" placeholder="Enter email address" required>
-            </div>
-
-        </div>
-
-        <button class="primary-button operation-button" type="submit">
-            Register client
-        </button>
+            <button
+                class="primary-button operation-button"
+                type="submit"
+            >
+                Register client
+            </button>
+        </form>
 
         <div id="registerResult"></div>
-
-    </form>
-`;
-
-const registerForm = document.getElementById("registerForm");
-const registerResult = document.getElementById("registerResult");
-
-registerForm.addEventListener("submit", async (event) => {
-
-    event.preventDefault();
-
-    registerResult.innerHTML = `
-        <p class="operation-message">
-            Registering client...
-        </p>
     `;
 
-    const clientData = {
-        username: document.getElementById("registerUsername").value.trim(),
-        firstName: document.getElementById("registerFirstName").value.trim(),
-        lastName: document.getElementById("registerLastName").value.trim(),
-        phone: document.getElementById("registerPhone").value.trim(),
-        email: document.getElementById("registerEmail").value.trim()
-    };
+    document
+        .getElementById("registerForm")
+        .addEventListener(
+            "submit",
+            async event => {
+                event.preventDefault();
 
-    try {
+                const clientData = {
+                    username:
+                        document
+                            .getElementById("registerUsername")
+                            .value
+                            .trim(),
 
-        const response = await fetch("/api/clients", {
+                    firstName:
+                        document
+                            .getElementById("registerFirstName")
+                            .value
+                            .trim(),
 
-            method: "POST",
+                    lastName:
+                        document
+                            .getElementById("registerLastName")
+                            .value
+                            .trim(),
 
-            headers: {
-                "Content-Type": "application/json"
-            },
+                    phone:
+                        document
+                            .getElementById("registerPhone")
+                            .value
+                            .trim(),
 
-            body: JSON.stringify(clientData)
+                    email:
+                        document
+                            .getElementById("registerEmail")
+                            .value
+                            .trim()
+                };
 
-        });
+                const confirmed =
+                    await showConfirmation({
+                        title: "Register this client?",
 
-        const data = await response.json();
+                        text:
+                            "Review the information before creating the client profile and bank account.",
 
-        if (!response.ok) {
+                        details: [
+                            {
+                                label: "Name",
+                                value:
+                                    `${clientData.firstName} ${clientData.lastName}`
+                            },
 
-            registerResult.innerHTML = `
-                <div class="result-card error-card">
-                    <strong>Registration failed</strong>
-                    <p>${data.error || "CLIENT COULD NOT BE REGISTERED"}</p>
-                </div>
-            `;
+                            {
+                                label: "Username",
+                                value:
+                                    clientData.username
+                            },
 
-            return;
+                            {
+                                label: "Phone",
+                                value:
+                                    clientData.phone
+                            },
 
-        }
+                            {
+                                label: "Email",
+                                value:
+                                    clientData.email
+                            }
+                        ],
 
-        registerResult.innerHTML = `
-            <div class="result-card success-card">
+                        confirmLabel:
+                            "Register client"
+                    });
 
-                <p class="eyebrow">
-                    CLIENT CREATED
-                </p>
+                if (!confirmed) {
+                    event.target.reset();
+                    return;
+                }
 
-                <h3>
-                    ${clientData.firstName} ${clientData.lastName}
-                </h3>
+                const resultContainer =
+                    document.getElementById(
+                        "registerResult"
+                    );
 
-                <div class="credential-grid">
+                try {
+                    const result =
+                        await apiRequest(
+                            "/api/clients",
+                            {
+                                method: "POST",
 
-                    <div>
-                        <span>Client ID</span>
-                        <strong>${data.clientId}</strong>
-                    </div>
+                                body:
+                                    JSON.stringify(
+                                        clientData
+                                    )
+                            }
+                        );
 
-                    <div>
-                        <span>Account ID</span>
-                        <strong>${data.accountId}</strong>
-                    </div>
+                    resultContainer.innerHTML = `
+                        <div class="result-card success-card">
 
-                    <div>
-                        <span>Account Number</span>
-                        <strong>${data.accountNumber}</strong>
-                    </div>
+                            <p class="eyebrow">
+                                CLIENT CREATED
+                            </p>
 
-                    <div>
-                        <span>Username</span>
-                        <strong>${data.username}</strong>
-                    </div>
+                            <h3>
+                                ${escapeHtml(clientData.firstName)}
+                                ${escapeHtml(clientData.lastName)}
+                            </h3>
 
-                    <div>
-                        <span>Temporary Password</span>
-                        <strong>${data.temporaryPassword}</strong>
-                    </div>
+                            <div class="credential-grid">
 
-                    <div>
-                        <span>Passkey</span>
-                        <strong>${data.passkey}</strong>
-                    </div>
+                                <div>
+                                    <span>
+                                        Client ID
+                                    </span>
 
-                </div>
+                                    <strong>
+                                        ${escapeHtml(result.clientId)}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>
+                                        Account ID
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.accountId)}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>
+                                        Account Number
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.accountNumber)}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>
+                                        Username
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.username)}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>
+                                        Temporary Password
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.temporaryPassword)}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>
+                                        Passkey
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.passkey)}
+                                    </strong>
+                                </div>
+
+                            </div>
+
+                            ${doneButton("registerResult")}
+
+                        </div>
+                    `;
+
+                    attachDoneButton(
+                        container
+                    );
+
+                    event.target.reset();
+                } catch (error) {
+                    resultContainer.innerHTML =
+                        errorResult(
+                            error.message,
+                            "registerResult"
+                        );
+
+                    attachDoneButton(
+                        container
+                    );
+                }
+            }
+        );
+}
+
+function renderSearch() {
+    const container =
+        document.getElementById(
+            "searchContent"
+        );
+
+    container.innerHTML = `
+        <form
+            id="searchForm"
+            class="operation-form"
+        >
+            <div class="input-group">
+
+                <label for="searchClientId">
+                    Client ID
+                </label>
+
+                <input
+                    id="searchClientId"
+                    type="number"
+                    min="1"
+                    step="1"
+                    placeholder="Enter client ID"
+                    required
+                >
 
             </div>
-        `;
 
-        registerForm.reset();
-
-    }
-    catch (error) {
-
-        console.log(error);
-
-        registerResult.innerHTML = `
-            <div class="result-card error-card">
-                <strong>Service unavailable</strong>
-                <p>STEPONE could not communicate with the server.</p>
-            </div>
-        `;
-
-    }
-
-});
-
-
-// SEARCH CLIENT
-
-searchContent.innerHTML = `
-    <form id="searchForm" class="operation-form">
-
-        <div class="input-group">
-
-            <label for="searchClientId">
-                Client ID
-            </label>
-
-            <input
-                id="searchClientId"
-                type="number"
-                min="1"
-                placeholder="Enter client ID"
-                required
+            <button
+                class="primary-button operation-button"
+                type="submit"
             >
-
-        </div>
-
-        <button class="primary-button operation-button" type="submit">
-            Search client
-        </button>
+                Search client
+            </button>
+        </form>
 
         <div id="searchResult"></div>
-
-    </form>
-`;
-
-const searchForm = document.getElementById("searchForm");
-const searchResult = document.getElementById("searchResult");
-
-searchForm.addEventListener("submit", async (event) => {
-
-    event.preventDefault();
-
-    const clientId =
-        document.getElementById("searchClientId").value;
-
-    searchResult.innerHTML = `
-        <p class="operation-message">
-            Searching...
-        </p>
     `;
 
-    try {
+    document
+        .getElementById("searchForm")
+        .addEventListener(
+            "submit",
+            async event => {
+                event.preventDefault();
 
-        const response =
-            await fetch(`/api/clients/${clientId}`);
+                const clientId =
+                    document
+                        .getElementById("searchClientId")
+                        .value;
 
-        const data = await response.json();
+                const resultContainer =
+                    document.getElementById(
+                        "searchResult"
+                    );
 
-        if (!response.ok) {
+                try {
+                    const client =
+                        await apiRequest(
+                            `/api/clients/${encodeURIComponent(clientId)}`
+                        );
 
-            searchResult.innerHTML = `
-                <div class="result-card error-card">
-                    <strong>Client not found</strong>
-                    <p>${data.error || "SEARCH FAILED"}</p>
-                </div>
-            `;
+                    resultContainer.innerHTML = `
+                        <div class="result-card success-card">
 
-            return;
+                            <p class="eyebrow">
+                                CLIENT FOUND
+                            </p>
 
-        }
+                            <h3>
+                                ${escapeHtml(client.firstName)}
+                                ${escapeHtml(client.lastName)}
+                            </h3>
 
-        searchResult.innerHTML = `
-            <div class="result-card success-card">
+                            <div class="credential-grid">
 
-                <p class="eyebrow">
-                    CLIENT FOUND
-                </p>
+                                <div>
+                                    <span>
+                                        Client ID
+                                    </span>
 
-                <h3>
-                    ${data.firstName} ${data.lastName}
-                </h3>
+                                    <strong>
+                                        ${escapeHtml(client.id)}
+                                    </strong>
+                                </div>
 
-                <div class="credential-grid">
+                                <div>
+                                    <span>
+                                        Username
+                                    </span>
 
-                    <div>
-                        <span>Client ID</span>
-                        <strong>${data.id}</strong>
-                    </div>
+                                    <strong>
+                                        ${escapeHtml(client.username)}
+                                    </strong>
+                                </div>
 
-                    <div>
-                        <span>Username</span>
-                        <strong>${data.username}</strong>
-                    </div>
+                                <div>
+                                    <span>
+                                        Phone
+                                    </span>
 
-                    <div>
-                        <span>Phone</span>
-                        <strong>${data.phone}</strong>
-                    </div>
+                                    <strong>
+                                        ${escapeHtml(client.phone)}
+                                    </strong>
+                                </div>
 
-                    <div>
-                        <span>Email</span>
-                        <strong>${data.email}</strong>
-                    </div>
+                                <div>
+                                    <span>
+                                        Email
+                                    </span>
 
-                </div>
+                                    <strong>
+                                        ${escapeHtml(client.email)}
+                                    </strong>
+                                </div>
+
+                            </div>
+
+                            ${doneButton("searchResult")}
+
+                        </div>
+                    `;
+
+                    attachDoneButton(
+                        container
+                    );
+                } catch (error) {
+                    resultContainer.innerHTML =
+                        errorResult(
+                            error.message,
+                            "searchResult"
+                        );
+
+                    attachDoneButton(
+                        container
+                    );
+                }
+            }
+        );
+}
+
+function renderAccount() {
+    const container =
+        document.getElementById(
+            "accountContent"
+        );
+
+    container.innerHTML = `
+        <form
+            id="accountForm"
+            class="operation-form"
+        >
+            <div class="input-group">
+
+                <label for="viewAccountNumber">
+                    Account Number
+                </label>
+
+                <input
+                    id="viewAccountNumber"
+                    type="text"
+                    placeholder="Enter account number"
+                    required
+                >
 
             </div>
-        `;
 
-    }
-    catch (error) {
-
-        console.log(error);
-
-        searchResult.innerHTML = `
-            <div class="result-card error-card">
-                <strong>Service unavailable</strong>
-                <p>STEPONE could not communicate with the server.</p>
-            </div>
-        `;
-
-    }
-
-});
-
-
-// VIEW ACCOUNT
-
-accountContent.innerHTML = `
-    <form id="accountForm" class="operation-form">
-
-        <div class="input-group">
-
-            <label for="accountNumberInput">
-                Account Number
-            </label>
-
-            <input
-                id="accountNumberInput"
-                type="text"
-                placeholder="Enter account number"
-                required
+            <button
+                class="primary-button operation-button"
+                type="submit"
             >
-
-        </div>
-
-        <button class="primary-button operation-button" type="submit">
-            View account
-        </button>
+                View account
+            </button>
+        </form>
 
         <div id="accountResult"></div>
-
-    </form>
-`;
-
-const accountForm = document.getElementById("accountForm");
-const accountResult = document.getElementById("accountResult");
-
-accountForm.addEventListener("submit", async (event) => {
-
-    event.preventDefault();
-
-    const accountNumber =
-        document.getElementById("accountNumberInput").value.trim();
-
-    accountResult.innerHTML = `
-        <p class="operation-message">
-            Loading account...
-        </p>
     `;
 
-    try {
+    document
+        .getElementById("accountForm")
+        .addEventListener(
+            "submit",
+            async event => {
+                event.preventDefault();
 
-        const response =
-            await fetch(`/api/accounts/${accountNumber}`);
+                const accountNumber =
+                    document
+                        .getElementById("viewAccountNumber")
+                        .value
+                        .trim();
 
-        const data = await response.json();
+                const resultContainer =
+                    document.getElementById(
+                        "accountResult"
+                    );
 
-        if (!response.ok) {
+                try {
+                    const account =
+                        await apiRequest(
+                            `/api/accounts/${encodeURIComponent(accountNumber)}`
+                        );
 
-            accountResult.innerHTML = `
-                <div class="result-card error-card">
-                    <strong>Account not found</strong>
-                    <p>${data.error || "ACCOUNT LOOKUP FAILED"}</p>
+                    resultContainer.innerHTML = `
+                        <div class="result-card success-card">
+
+                            <p class="eyebrow">
+                                ACCOUNT FOUND
+                            </p>
+
+                            <h3>
+                                ${escapeHtml(account.accountNumber ?? accountNumber)}
+                            </h3>
+
+                            <div class="credential-grid">
+
+                                <div>
+                                    <span>
+                                        Account ID
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(account.id ?? account.accountId ?? "")}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>
+                                        Client ID
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(account.clientId ?? "")}
+                                    </strong>
+                                </div>
+
+                                <div class="full-width">
+                                    <span>
+                                        Balance
+                                    </span>
+
+                                    <strong>
+                                        ${formatMoney(account.balance)}
+                                    </strong>
+                                </div>
+
+                            </div>
+
+                            ${doneButton("accountResult")}
+
+                        </div>
+                    `;
+
+                    attachDoneButton(
+                        container
+                    );
+                } catch (error) {
+                    resultContainer.innerHTML =
+                        errorResult(
+                            error.message,
+                            "accountResult"
+                        );
+
+                    attachDoneButton(
+                        container
+                    );
+                }
+            }
+        );
+}
+
+function renderDeposit() {
+    const container =
+        document.getElementById(
+            "depositContent"
+        );
+
+    container.innerHTML = `
+        <form
+            id="depositForm"
+            class="operation-form"
+        >
+            <div class="form-grid">
+
+                <div class="input-group">
+                    <label for="depositAccountNumber">
+                        Account Number
+                    </label>
+
+                    <input
+                        id="depositAccountNumber"
+                        type="text"
+                        placeholder="Enter account number"
+                        required
+                    >
                 </div>
-            `;
 
-            return;
+                <div class="input-group">
+                    <label for="depositAmount">
+                        Amount
+                    </label>
 
-        }
-
-        accountResult.innerHTML = `
-            <div class="result-card success-card">
-
-                <p class="eyebrow">
-                    ACCOUNT FOUND
-                </p>
-
-                <h3>
-                    ${data.accountNumber}
-                </h3>
-
-                <div class="credential-grid">
-
-                    <div>
-                        <span>Account ID</span>
-                        <strong>${data.id}</strong>
-                    </div>
-
-                    <div>
-                        <span>Client ID</span>
-                        <strong>${data.clientId}</strong>
-                    </div>
-
-                    <div>
-                        <span>Balance</span>
-                        <strong>
-                            $${Number(data.balance).toFixed(2)}
-                        </strong>
-                    </div>
-
+                    <input
+                        id="depositAmount"
+                        type="text"
+                        inputmode="decimal"
+                        placeholder="0.00"
+                        required
+                    >
                 </div>
 
             </div>
-        `;
 
-    }
-    catch (error) {
-
-        console.log(error);
-
-        accountResult.innerHTML = `
-            <div class="result-card error-card">
-                <strong>Service unavailable</strong>
-                <p>STEPONE could not communicate with the server.</p>
-            </div>
-        `;
-
-    }
-
-});
-
-
-// DEPOSIT
-
-depositContent.innerHTML = `
-    <form id="depositForm" class="operation-form">
-
-        <div class="form-grid">
-
-            <div class="input-group">
-
-                <label for="depositAccountNumber">
-                    Account Number
-                </label>
-
-                <input
-                    id="depositAccountNumber"
-                    type="text"
-                    placeholder="Enter account number"
-                    required
-                >
-
-            </div>
-
-            <div class="input-group">
-
-                <label for="depositAmount">
-                    Amount
-                </label>
-
-                <input
-                    id="depositAmount"
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    placeholder="0.00"
-                    required
-                >
-
-            </div>
-
-        </div>
-
-        <button class="primary-button operation-button" type="submit">
-            Complete deposit
-        </button>
+            <button
+                class="primary-button operation-button"
+                type="submit"
+            >
+                Complete deposit
+            </button>
+        </form>
 
         <div id="depositResult"></div>
-
-    </form>
-`;
-
-const depositForm = document.getElementById("depositForm");
-const depositResult = document.getElementById("depositResult");
-
-depositForm.addEventListener("submit", async (event) => {
-
-    event.preventDefault();
-
-    const accountNumber =
-        document.getElementById("depositAccountNumber").value.trim();
-
-    const amount =
-        Number(document.getElementById("depositAmount").value);
-
-    depositResult.innerHTML = `
-        <p class="operation-message">
-            Processing deposit...
-        </p>
     `;
 
-    try {
-
-        const response = await fetch(
-            `/api/accounts/${accountNumber}/deposits`,
-            {
-
-                method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-                    amount
-                })
-
-            }
+    const amountInput =
+        document.getElementById(
+            "depositAmount"
         );
 
-        const data = await response.json();
+    attachMoneyFormatting(
+        amountInput
+    );
 
-        if (!response.ok) {
+    document
+        .getElementById("depositForm")
+        .addEventListener(
+            "submit",
+            async event => {
+                event.preventDefault();
 
-            depositResult.innerHTML = `
-                <div class="result-card error-card">
-                    <strong>Deposit failed</strong>
-                    <p>${data.error || "DEPOSIT COULD NOT BE COMPLETED"}</p>
+                const accountNumber =
+                    document
+                        .getElementById("depositAccountNumber")
+                        .value
+                        .trim();
+
+                const amount =
+                    parseMoney(
+                        amountInput.value
+                    );
+
+                if (
+                    !Number.isFinite(amount) ||
+                    amount <= 0
+                ) {
+                    showToast(
+                        "Enter a valid amount"
+                    );
+
+                    return;
+                }
+
+                const confirmed =
+                    await showConfirmation({
+                        title:
+                            "Carry out deposit?",
+
+                        text:
+                            "Confirm the destination account and amount before continuing.",
+
+                        details: [
+                            {
+                                label:
+                                    "Account",
+
+                                value:
+                                    accountNumber
+                            },
+
+                            {
+                                label:
+                                    "Amount",
+
+                                value:
+                                    formatMoney(amount)
+                            }
+                        ],
+
+                        confirmLabel:
+                            "Confirm deposit"
+                    });
+
+                if (!confirmed) {
+                    event.target.reset();
+                    return;
+                }
+
+                const resultContainer =
+                    document.getElementById(
+                        "depositResult"
+                    );
+
+                try {
+                    const result =
+                        await apiRequest(
+                            `/api/accounts/${encodeURIComponent(accountNumber)}/deposits`,
+                            {
+                                method:
+                                    "POST",
+
+                                body:
+                                    JSON.stringify({
+                                        amount
+                                    })
+                            }
+                        );
+
+                    resultContainer.innerHTML = `
+                        <div class="result-card success-card">
+
+                            <p class="eyebrow">
+                                DEPOSIT COMPLETED
+                            </p>
+
+                            <h3>
+                                ${formatMoney(result.amount)}
+                            </h3>
+
+                            <div class="credential-grid">
+
+                                <div>
+                                    <span>
+                                        Transaction ID
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.transactionId)}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>
+                                        Account ID
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.accountId)}
+                                    </strong>
+                                </div>
+
+                                <div class="full-width">
+                                    <span>
+                                        Date
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.date)}
+                                    </strong>
+                                </div>
+
+                            </div>
+
+                            ${doneButton("depositResult")}
+
+                        </div>
+                    `;
+
+                    attachDoneButton(
+                        container
+                    );
+
+                    event.target.reset();
+                } catch (error) {
+                    resultContainer.innerHTML =
+                        errorResult(
+                            error.message,
+                            "depositResult"
+                        );
+
+                    attachDoneButton(
+                        container
+                    );
+                }
+            }
+        );
+}
+
+function renderWithdraw() {
+    const container =
+        document.getElementById(
+            "withdrawContent"
+        );
+
+    container.innerHTML = `
+        <form
+            id="withdrawForm"
+            class="operation-form"
+        >
+            <div class="form-grid">
+
+                <div class="input-group">
+                    <label for="withdrawAccountNumber">
+                        Account Number
+                    </label>
+
+                    <input
+                        id="withdrawAccountNumber"
+                        type="text"
+                        placeholder="Enter account number"
+                        required
+                    >
                 </div>
-            `;
 
-            return;
+                <div class="input-group">
+                    <label for="withdrawAmount">
+                        Amount
+                    </label>
 
-        }
+                    <input
+                        id="withdrawAmount"
+                        type="text"
+                        inputmode="decimal"
+                        placeholder="0.00"
+                        required
+                    >
+                </div>
 
-        depositResult.innerHTML = `
-            <div class="result-card success-card">
+                <div class="input-group full-width">
+                    <label for="withdrawPasskey">
+                        Passkey
+                    </label>
 
-                <p class="eyebrow">
-                    DEPOSIT COMPLETED
-                </p>
-
-                <h3>
-                    $${Number(data.amount).toFixed(2)}
-                </h3>
-
-                <div class="credential-grid">
-
-                    <div>
-                        <span>Transaction ID</span>
-                        <strong>${data.transactionId}</strong>
-                    </div>
-
-                    <div>
-                        <span>Account ID</span>
-                        <strong>${data.accountId}</strong>
-                    </div>
-
-                    <div>
-                        <span>Date</span>
-                        <strong>${data.date}</strong>
-                    </div>
-
+                    <input
+                        id="withdrawPasskey"
+                        type="password"
+                        placeholder="Enter account passkey"
+                        required
+                    >
                 </div>
 
             </div>
-        `;
 
-        depositForm.reset();
+            <button
+                class="primary-button operation-button"
+                type="submit"
+            >
+                Complete withdrawal
+            </button>
+        </form>
 
-    }
-    catch (error) {
+        <div id="withdrawResult"></div>
+    `;
 
-        console.log(error);
+    const amountInput =
+        document.getElementById(
+            "withdrawAmount"
+        );
 
-        depositResult.innerHTML = `
-            <div class="result-card error-card">
-                <strong>Service unavailable</strong>
-                <p>STEPONE could not communicate with the server.</p>
+    attachMoneyFormatting(
+        amountInput
+    );
+
+    document
+        .getElementById("withdrawForm")
+        .addEventListener(
+            "submit",
+            async event => {
+                event.preventDefault();
+
+                const accountNumber =
+                    document
+                        .getElementById("withdrawAccountNumber")
+                        .value
+                        .trim();
+
+                const amount =
+                    parseMoney(
+                        amountInput.value
+                    );
+
+                const passKey =
+                    document
+                        .getElementById("withdrawPasskey")
+                        .value
+                        .trim();
+
+                if (
+                    !Number.isFinite(amount) ||
+                    amount <= 0
+                ) {
+                    showToast(
+                        "Enter a valid amount"
+                    );
+
+                    return;
+                }
+
+                const confirmed =
+                    await showConfirmation({
+                        title:
+                            "Carry out withdrawal?",
+
+                        text:
+                            "Confirm the account and amount before withdrawing funds.",
+
+                        details: [
+                            {
+                                label:
+                                    "Account",
+
+                                value:
+                                    accountNumber
+                            },
+
+                            {
+                                label:
+                                    "Amount",
+
+                                value:
+                                    formatMoney(amount)
+                            }
+                        ],
+
+                        confirmLabel:
+                            "Confirm withdrawal"
+                    });
+
+                if (!confirmed) {
+                    event.target.reset();
+                    return;
+                }
+
+                const resultContainer =
+                    document.getElementById(
+                        "withdrawResult"
+                    );
+
+                try {
+                    const result =
+                        await apiRequest(
+                            `/api/accounts/${encodeURIComponent(accountNumber)}/withdrawals`,
+                            {
+                                method:
+                                    "POST",
+
+                                body:
+                                    JSON.stringify({
+                                        amount,
+                                        passKey
+                                    })
+                            }
+                        );
+
+                    resultContainer.innerHTML = `
+                        <div class="result-card success-card">
+
+                            <p class="eyebrow">
+                                WITHDRAWAL COMPLETED
+                            </p>
+
+                            <h3>
+                                ${formatMoney(result.amount)}
+                            </h3>
+
+                            <div class="credential-grid">
+
+                                <div>
+                                    <span>
+                                        Transaction ID
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.transactionId)}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>
+                                        Account ID
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.accountId)}
+                                    </strong>
+                                </div>
+
+                                <div class="full-width">
+                                    <span>
+                                        Date
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.date)}
+                                    </strong>
+                                </div>
+
+                            </div>
+
+                            ${doneButton("withdrawResult")}
+
+                        </div>
+                    `;
+
+                    attachDoneButton(
+                        container
+                    );
+
+                    event.target.reset();
+                } catch (error) {
+                    resultContainer.innerHTML =
+                        errorResult(
+                            error.message,
+                            "withdrawResult"
+                        );
+
+                    attachDoneButton(
+                        container
+                    );
+                }
+            }
+        );
+}
+
+function renderTransfer() {
+    const container =
+        document.getElementById(
+            "transferContent"
+        );
+
+    container.innerHTML = `
+        <form
+            id="transferForm"
+            class="operation-form"
+        >
+            <div class="form-grid">
+
+                <div class="input-group">
+                    <label for="sourceAccountNumber">
+                        Source Account
+                    </label>
+
+                    <input
+                        id="sourceAccountNumber"
+                        type="text"
+                        placeholder="Enter source account"
+                        required
+                    >
+                </div>
+
+                <div class="input-group">
+                    <label for="destinationAccountNumber">
+                        Destination Account
+                    </label>
+
+                    <input
+                        id="destinationAccountNumber"
+                        type="text"
+                        placeholder="Enter destination account"
+                        required
+                    >
+                </div>
+
+                <div class="input-group">
+                    <label for="transferAmount">
+                        Amount
+                    </label>
+
+                    <input
+                        id="transferAmount"
+                        type="text"
+                        inputmode="decimal"
+                        placeholder="0.00"
+                        required
+                    >
+                </div>
+
+                <div class="input-group">
+                    <label for="sourcePasskey">
+                        Source Passkey
+                    </label>
+
+                    <input
+                        id="sourcePasskey"
+                        type="password"
+                        placeholder="Enter source passkey"
+                        required
+                    >
+                </div>
+
+                <div class="input-group full-width">
+                    <label for="transferConcept">
+                        Concept
+                    </label>
+
+                    <input
+                        id="transferConcept"
+                        type="text"
+                        placeholder="Enter transfer concept"
+                        required
+                    >
+                </div>
+
             </div>
-        `;
 
-    }
+            <button
+                class="primary-button operation-button"
+                type="submit"
+            >
+                Complete transfer
+            </button>
+        </form>
 
-});
+        <div id="transferResult"></div>
+    `;
 
+    const amountInput =
+        document.getElementById(
+            "transferAmount"
+        );
 
-// WITHDRAW
+    attachMoneyFormatting(
+        amountInput
+    );
 
-withdrawContent.innerHTML = `
-    <form id="withdrawForm" class="operation-form">
+    document
+        .getElementById("transferForm")
+        .addEventListener(
+            "submit",
+            async event => {
+                event.preventDefault();
 
-        <div class="form-grid">
+                const sourceAccountNumber =
+                    document
+                        .getElementById("sourceAccountNumber")
+                        .value
+                        .trim();
 
+                const destinationAccountNumber =
+                    document
+                        .getElementById("destinationAccountNumber")
+                        .value
+                        .trim();
+
+                const amount =
+                    parseMoney(
+                        amountInput.value
+                    );
+
+                const passKey =
+                    document
+                        .getElementById("sourcePasskey")
+                        .value
+                        .trim();
+
+                const concept =
+                    document
+                        .getElementById("transferConcept")
+                        .value
+                        .trim();
+
+                if (
+                    sourceAccountNumber ===
+                    destinationAccountNumber
+                ) {
+                    showToast(
+                        "Source and destination accounts must be different"
+                    );
+
+                    return;
+                }
+
+                if (
+                    !Number.isFinite(amount) ||
+                    amount <= 0
+                ) {
+                    showToast(
+                        "Enter a valid amount"
+                    );
+
+                    return;
+                }
+
+                const confirmed =
+                    await showConfirmation({
+                        title:
+                            "Carry out transfer?",
+
+                        text:
+                            "Review the transfer information carefully before continuing.",
+
+                        details: [
+                            {
+                                label:
+                                    "Source account",
+
+                                value:
+                                    sourceAccountNumber
+                            },
+
+                            {
+                                label:
+                                    "Destination account",
+
+                                value:
+                                    destinationAccountNumber
+                            },
+
+                            {
+                                label:
+                                    "Amount",
+
+                                value:
+                                    formatMoney(amount)
+                            },
+
+                            {
+                                label:
+                                    "Concept",
+
+                                value:
+                                    concept
+                            }
+                        ],
+
+                        confirmLabel:
+                            "Confirm transfer"
+                    });
+
+                if (!confirmed) {
+                    event.target.reset();
+                    return;
+                }
+
+                const resultContainer =
+                    document.getElementById(
+                        "transferResult"
+                    );
+
+                try {
+                    const result =
+                        await apiRequest(
+                            "/api/transfers",
+                            {
+                                method:
+                                    "POST",
+
+                                body:
+                                    JSON.stringify({
+                                        sourceAccountNumber,
+                                        destinationAccountNumber,
+                                        amount,
+                                        concept,
+                                        passKey
+                                    })
+                            }
+                        );
+
+                    resultContainer.innerHTML = `
+                        <div class="result-card success-card">
+
+                            <p class="eyebrow">
+                                TRANSFER COMPLETED
+                            </p>
+
+                            <h3>
+                                ${formatMoney(result.amount)}
+                            </h3>
+
+                            <div class="credential-grid">
+
+                                <div>
+                                    <span>
+                                        Transfer ID
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.transferId)}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>
+                                        Source Transaction
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.sourceTransactionId)}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>
+                                        Destination Transaction
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.destinationTransactionId)}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>
+                                        Source Account
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.sourceAccountNumber)}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>
+                                        Destination Account
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.destinationAccountNumber)}
+                                    </strong>
+                                </div>
+
+                                <div>
+                                    <span>
+                                        Concept
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.concept)}
+                                    </strong>
+                                </div>
+
+                                <div class="full-width">
+                                    <span>
+                                        Date
+                                    </span>
+
+                                    <strong>
+                                        ${escapeHtml(result.date)}
+                                    </strong>
+                                </div>
+
+                            </div>
+
+                            ${doneButton("transferResult")}
+
+                        </div>
+                    `;
+
+                    attachDoneButton(
+                        container
+                    );
+
+                    event.target.reset();
+                } catch (error) {
+                    resultContainer.innerHTML =
+                        errorResult(
+                            error.message,
+                            "transferResult"
+                        );
+
+                    attachDoneButton(
+                        container
+                    );
+                }
+            }
+        );
+}
+
+function renderHistory() {
+    const container =
+        document.getElementById(
+            "historyContent"
+        );
+
+    container.innerHTML = `
+        <form
+            id="historyForm"
+            class="operation-form"
+        >
             <div class="input-group">
 
-                <label for="withdrawAccountNumber">
+                <label for="historyAccountNumber">
                     Account Number
                 </label>
 
                 <input
-                    id="withdrawAccountNumber"
+                    id="historyAccountNumber"
                     type="text"
                     placeholder="Enter account number"
                     required
@@ -745,570 +1908,195 @@ withdrawContent.innerHTML = `
 
             </div>
 
-            <div class="input-group">
-
-                <label for="withdrawAmount">
-                    Amount
-                </label>
-
-                <input
-                    id="withdrawAmount"
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    placeholder="0.00"
-                    required
-                >
-
-            </div>
-
-            <div class="input-group full-width">
-
-                <label for="withdrawPassKey">
-                    Passkey
-                </label>
-
-                <input
-                    id="withdrawPassKey"
-                    type="password"
-                    placeholder="Enter account passkey"
-                    required
-                >
-
-            </div>
-
-        </div>
-
-        <button class="primary-button operation-button" type="submit">
-            Complete withdrawal
-        </button>
-
-        <div id="withdrawResult"></div>
-
-    </form>
-`;
-
-const withdrawForm = document.getElementById("withdrawForm");
-const withdrawResult = document.getElementById("withdrawResult");
-
-withdrawForm.addEventListener("submit", async (event) => {
-
-    event.preventDefault();
-
-    const accountNumber =
-        document.getElementById("withdrawAccountNumber").value.trim();
-
-    const amount =
-        Number(document.getElementById("withdrawAmount").value);
-
-    const passKey =
-        document.getElementById("withdrawPassKey").value.trim();
-
-    withdrawResult.innerHTML = `
-        <p class="operation-message">
-            Processing withdrawal...
-        </p>
-    `;
-
-    try {
-
-        const response = await fetch(
-            `/api/accounts/${accountNumber}/withdrawals`,
-            {
-
-                method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-                    amount,
-                    passKey
-                })
-
-            }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-
-            withdrawResult.innerHTML = `
-                <div class="result-card error-card">
-                    <strong>Withdrawal failed</strong>
-                    <p>${data.error || "WITHDRAWAL COULD NOT BE COMPLETED"}</p>
-                </div>
-            `;
-
-            return;
-
-        }
-
-        withdrawResult.innerHTML = `
-            <div class="result-card success-card">
-
-                <p class="eyebrow">
-                    WITHDRAWAL COMPLETED
-                </p>
-
-                <h3>
-                    $${Number(data.amount).toFixed(2)}
-                </h3>
-
-                <div class="credential-grid">
-
-                    <div>
-                        <span>Transaction ID</span>
-                        <strong>${data.transactionId}</strong>
-                    </div>
-
-                    <div>
-                        <span>Account ID</span>
-                        <strong>${data.accountId}</strong>
-                    </div>
-
-                    <div>
-                        <span>Date</span>
-                        <strong>${data.date}</strong>
-                    </div>
-
-                </div>
-
-            </div>
-        `;
-
-        withdrawForm.reset();
-
-    }
-    catch (error) {
-
-        console.log(error);
-
-        withdrawResult.innerHTML = `
-            <div class="result-card error-card">
-                <strong>Service unavailable</strong>
-                <p>STEPONE could not communicate with the server.</p>
-            </div>
-        `;
-
-    }
-
-});
-
-
-// TRANSFER
-
-transferContent.innerHTML = `
-    <form id="transferForm" class="operation-form">
-
-        <div class="form-grid">
-
-            <div class="input-group">
-
-                <label for="transferSourceAccount">
-                    Source Account
-                </label>
-
-                <input
-                    id="transferSourceAccount"
-                    type="text"
-                    placeholder="Enter source account"
-                    required
-                >
-
-            </div>
-
-            <div class="input-group">
-
-                <label for="transferDestinationAccount">
-                    Destination Account
-                </label>
-
-                <input
-                    id="transferDestinationAccount"
-                    type="text"
-                    placeholder="Enter destination account"
-                    required
-                >
-
-            </div>
-
-            <div class="input-group">
-
-                <label for="transferAmount">
-                    Amount
-                </label>
-
-                <input
-                    id="transferAmount"
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    placeholder="0.00"
-                    required
-                >
-
-            </div>
-
-            <div class="input-group">
-
-                <label for="transferPassKey">
-                    Source Passkey
-                </label>
-
-                <input
-                    id="transferPassKey"
-                    type="password"
-                    placeholder="Enter source passkey"
-                    required
-                >
-
-            </div>
-
-            <div class="input-group full-width">
-
-                <label for="transferConcept">
-                    Concept
-                </label>
-
-                <input
-                    id="transferConcept"
-                    type="text"
-                    maxlength="200"
-                    placeholder="Enter transfer concept"
-                    required
-                >
-
-            </div>
-
-        </div>
-
-        <button class="primary-button operation-button" type="submit">
-            Complete transfer
-        </button>
-
-        <div id="transferResult"></div>
-
-    </form>
-`;
-
-const transferForm = document.getElementById("transferForm");
-const transferResult = document.getElementById("transferResult");
-
-transferForm.addEventListener("submit", async (event) => {
-
-    event.preventDefault();
-
-    const sourceAccountNumber = document.getElementById("transferSourceAccount").value.trim();
-
-    const destinationAccountNumber = document.getElementById("transferDestinationAccount").value.trim();
-
-    const amount = Number(document.getElementById("transferAmount").value);
-
-    const concept = document.getElementById("transferConcept").value.trim();
-
-    const passKey = document.getElementById("transferPassKey").value.trim();
-
-    transferResult.innerHTML = `
-        <p class="operation-message">
-            Processing transfer...
-        </p>
-    `;
-
-    try {
-
-        const response = await fetch("/api/transfers", {
-
-            method: "POST",
-
-            headers: {
-                "Content-Type": "application/json"
-            },
-
-            body: JSON.stringify({
-                sourceAccountNumber,
-                destinationAccountNumber,
-                amount,
-                concept,
-                passKey
-            })
-
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-
-            transferResult.innerHTML = `
-                <div class="result-card error-card">
-                    <strong>Transfer failed</strong>
-                    <p>${data.error || "TRANSFER COULD NOT BE COMPLETED"}</p>
-                </div>
-            `;
-
-            return;
-
-        }
-
-        transferResult.innerHTML = `
-            <div class="result-card success-card">
-
-                <p class="eyebrow">
-                    TRANSFER COMPLETED
-                </p>
-
-                <h3>
-                    $${Number(data.amount).toFixed(2)}
-                </h3>
-
-                <div class="credential-grid">
-
-                    <div>
-                        <span>Transfer ID</span>
-                        <strong>${data.transferId}</strong>
-                    </div>
-
-                    <div>
-                        <span>Source Transaction</span>
-                        <strong>${data.sourceTransactionId}</strong>
-                    </div>
-
-                    <div>
-                        <span>Destination Transaction</span>
-                        <strong>${data.destinationTransactionId}</strong>
-                    </div>
-
-                    <div>
-                        <span>Source Account</span>
-                        <strong>${data.sourceAccountNumber}</strong>
-                    </div>
-
-                    <div>
-                        <span>Destination Account</span>
-                        <strong>${data.destinationAccountNumber}</strong>
-                    </div>
-
-                    <div>
-                        <span>Concept</span>
-                        <strong>${data.concept}</strong>
-                    </div>
-
-                </div>
-
-            </div>
-        `;
-
-        transferForm.reset();
-
-    }
-    catch (error) {
-
-        console.log(error);
-
-        transferResult.innerHTML = `
-            <div class="result-card error-card">
-                <strong>Service unavailable</strong>
-                <p>STEPONE could not communicate with the server.</p>
-            </div>
-        `;
-
-    }
-
-});
-
-
-
-
-historyContent.innerHTML = `
-    <form id="historyForm" class="operation-form">
-
-        <div class="input-group">
-
-            <label for="historyAccountNumber">
-                Account Number
-            </label>
-
-            <input
-                id="historyAccountNumber"
-                type="text"
-                placeholder="Enter account number"
-                required
+            <button
+                class="primary-button operation-button"
+                type="submit"
             >
-
-        </div>
-
-        <button class="primary-button operation-button" type="submit">
-            Load transactions
-        </button>
+                View history
+            </button>
+        </form>
 
         <div id="historyResult"></div>
-
-    </form>
-`;
-
-
-
-const historyForm = document.getElementById("historyForm");
-const historyResult = document.getElementById("historyResult");
-
-historyForm.addEventListener("submit", async (event) => {
-
-    event.preventDefault();
-
-    const accountNumber =
-        document.getElementById("historyAccountNumber").value.trim();
-
-    historyResult.innerHTML = `
-        <p class="operation-message">
-            Loading transactions...
-        </p>
     `;
 
-    try {
+    document
+        .getElementById("historyForm")
+        .addEventListener(
+            "submit",
+            async event => {
+                event.preventDefault();
 
-        const response = await fetch(`/api/accounts/${accountNumber}/transactions`);
+                const accountNumber =
+                    document
+                        .getElementById("historyAccountNumber")
+                        .value
+                        .trim();
 
-        const data = await response.json();
+                const resultContainer =
+                    document.getElementById(
+                        "historyResult"
+                    );
 
-        if (!response.ok) {
+                try {
+                    const result =
+                        await apiRequest(
+                            `/api/accounts/${encodeURIComponent(accountNumber)}/transactions`
+                        );
 
-            historyResult.innerHTML = `
-                <div class="result-card error-card">
-                    <strong>History unavailable</strong>
-                    <p>${data.error || "TRANSACTION HISTORY COULD NOT BE LOADED"}</p>
-                </div>
-            `;
+                    const transactions =
+                        Array.isArray(result.transactions)
+                            ? result.transactions
+                            : [];
 
-            return;
+                    const transactionHtml =
+                        transactions.length
+                            ? transactions
+                                .map(transaction => `
+                                    <div class="transaction-item">
 
-        }
+                                        <div>
+                                            <span class="transaction-type">
+                                                ${escapeHtml(transaction.type)}
+                                            </span>
 
-        if (data.transactions.length === 0) {
+                                            <h3>
+                                                ${formatMoney(transaction.amount)}
+                                            </h3>
+                                        </div>
 
-            historyResult.innerHTML = `
-                <div class="result-card">
-                    <strong>No transactions found</strong>
-                    <p>This account has no recorded activity yet.</p>
-                </div>
-            `;
+                                        <div class="transaction-details">
 
-            return;
+                                            <div>
+                                                <strong>
+                                                    Transaction:
+                                                </strong>
 
-        }
+                                                ${escapeHtml(
+                                    transaction.transactionId ??
+                                    transaction.id ??
+                                    ""
+                                )}
+                                            </div>
 
-        const transactionCards = data.transactions.map(transaction => {
+                                            ${transaction.transferId
+                                        ? `
+                                                        <div>
+                                                            <strong>
+                                                                Transfer:
+                                                            </strong>
 
-            const amount = Number(transaction.amount).toFixed(2);
+                                                            ${escapeHtml(transaction.transferId)}
+                                                        </div>
+                                                    `
+                                        : ""
+                                    }
 
-            const transferInfo =
-                transaction.transferId
-                    ? `
-                        <p>
-                            <strong>Transfer ID:</strong>
-                            ${transaction.transferId}
-                        </p>
+                                            ${transaction.sourceAccountNumber
+                                        ? `
+                                                        <div>
+                                                            <strong>
+                                                                From:
+                                                            </strong>
 
-                        <p>
-                            <strong>From:</strong>
-                            ${transaction.sourceAccountNumber}
-                        </p>
+                                                            ${escapeHtml(transaction.sourceAccountNumber)}
+                                                        </div>
+                                                    `
+                                        : ""
+                                    }
 
-                        <p>
-                            <strong>To:</strong>
-                            ${transaction.destinationAccountNumber}
-                        </p>
+                                            ${transaction.destinationAccountNumber
+                                        ? `
+                                                        <div>
+                                                            <strong>
+                                                                To:
+                                                            </strong>
 
-                        <p>
-                            <strong>Concept:</strong>
-                            ${transaction.concept}
-                        </p>
-                    `
-                    : "";
+                                                            ${escapeHtml(transaction.destinationAccountNumber)}
+                                                        </div>
+                                                    `
+                                        : ""
+                                    }
 
-            return `
-                <div class="transaction-item">
+                                            ${transaction.concept
+                                        ? `
+                                                        <div>
+                                                            <strong>
+                                                                Concept:
+                                                            </strong>
 
-                    <div>
+                                                            ${escapeHtml(transaction.concept)}
+                                                        </div>
+                                                    `
+                                        : ""
+                                    }
 
-                        <span class="transaction-type">
-                            ${transaction.type}
-                        </span>
+                                            <div>
+                                                <strong>
+                                                    Date:
+                                                </strong>
 
-                        <h3>
-                            $${amount}
-                        </h3>
+                                                ${escapeHtml(
+                                        transaction.currentDate ??
+                                        transaction.date ??
+                                        ""
+                                    )}
+                                            </div>
 
-                    </div>
+                                        </div>
 
-                    <div class="transaction-details">
+                                    </div>
+                                `)
+                                .join("")
+                            : `
+                                <p class="operation-message">
+                                    No transactions found for this account.
+                                </p>
+                            `;
 
-                        <p>
-                            <strong>Transaction ID:</strong>
-                            ${transaction.transactionId}
-                        </p>
+                    resultContainer.innerHTML = `
+                        <div class="history-wrapper">
 
-                        ${transferInfo}
+                            <div class="result-card success-card">
 
-                        <p>
-                            <strong>Date:</strong>
-                            ${transaction.date}
-                        </p>
+                                <p class="eyebrow">
+                                    ACCOUNT HISTORY
+                                </p>
 
-                    </div>
+                                <h3>
+                                    ${escapeHtml(
+                        result.accountNumber ??
+                        accountNumber
+                    )}
+                                </h3>
 
-                </div>
-            `;
+                                <div class="transaction-list">
+                                    ${transactionHtml}
+                                </div>
 
-        }).join("");
+                                ${doneButton("historyResult")}
 
-        historyResult.innerHTML = `
-            <div class="history-wrapper">
+                            </div>
 
-                <p class="eyebrow">
-                    ACCOUNT ACTIVITY
-                </p>
+                        </div>
+                    `;
 
-                <h3>
-                    ${data.accountNumber}
-                </h3>
+                    attachDoneButton(
+                        container
+                    );
+                } catch (error) {
+                    resultContainer.innerHTML =
+                        errorResult(
+                            error.message,
+                            "historyResult"
+                        );
 
-                <div class="transaction-list">
-                    ${transactionCards}
-                </div>
-
-            </div>
-        `;
-
-    }
-    catch (error) {
-
-        console.log(error);
-
-        historyResult.innerHTML = `
-            <div class="result-card error-card">
-                <strong>Service unavailable</strong>
-                <p>STEPONE could not communicate with the server.</p>
-            </div>
-        `;
-
-    }
-
-});
-
-
-
-
-logoutButton.addEventListener("click", () => {
-
-    dashboardScreen.classList.add("hidden");
-    loginScreen.classList.remove("hidden");
-
-    loginForm.reset();
-
-    showSection("home");
-
-});
+                    attachDoneButton(
+                        container
+                    );
+                }
+            }
+        );
+}
 
 
 

@@ -260,13 +260,25 @@ class BankService {
     async registerClient(data) {
 
         const usernameAvailable = await this.isUsernameAvailable(data.username);
+
         if (!usernameAvailable) {
-            return null;
+
+            return {
+                success: false,
+                error: "USERNAME ALREADY EXISTS"
+            };
+
         }
 
         const emailAvailable = await this.isEmailAvailable(data.email);
+
         if (!emailAvailable) {
-            return null;
+
+            return {
+                success: false,
+                error: "EMAIL ALREADY EXISTS"
+            };
+
         }
 
 
@@ -276,23 +288,41 @@ class BankService {
         const hashedPassword = await bcrypt.hash(plainPassword, 10);
         const hashedPasskey = await bcrypt.hash(plainPasskey, 10);
 
-        
-        const client = this.createClientObject(data, hashedPassword, hashedPasskey);
+
+        const client = this.createClientObject(
+            data,
+            hashedPassword,
+            hashedPasskey
+        );
+
         const clientId = await this.repository.insertClient(client);
 
         if (!clientId) {
-            return null;
+
+            return {
+                success: false,
+                error: "CLIENT COULD NOT BE CREATED"
+            };
+
         }
 
 
         const account = await this.createAccountObject(clientId);
+
         const accountId = await this.repository.insertAccount(account);
 
         if (!accountId) {
-            return null;
+
+            return {
+                success: false,
+                error: "ACCOUNT COULD NOT BE CREATED"
+            };
+
         }
 
+
         return {
+            success: true,
             clientId,
             accountId,
             accountNumber: account.accountNumber,
@@ -302,7 +332,7 @@ class BankService {
         };
 
     }
-
+    
 
     createTransactionObject(data, currentDate) {
 
